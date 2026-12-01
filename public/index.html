@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="查询江苏海洋大学苍梧、通灌校区之间的校车，比较出发时间和计划到达时间。">
+  <meta name="theme-color" content="#102c30">
+  <title>海大赶课 · 江苏海洋大学校区通勤地图</title>
+  <link rel="stylesheet" href="/vendor/leaflet.css">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/vendor/leaflet.js" defer></script>
+  <script src="/vendor/lucide.js" defer></script>
+  <script src="/app.js" type="module"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-symbol"><i data-lucide="route"></i></span>
+      <div><strong>海大赶课</strong><span>江苏海洋大学 · 校区通勤地图</span></div>
+    </div>
+    <div class="header-actions">
+      <button class="notice-link" id="open-api-settings" type="button" aria-haspopup="dialog">
+        <i data-lucide="key-round"></i><span>API 设置</span>
+      </button>
+      <a class="notice-link" href="https://xxzx.jou.edu.cn/info/1281/3251.htm" target="_blank" rel="noopener">
+        <i data-lucide="file-text"></i><span class="notice-text">官方时刻表</span><i data-lucide="external-link" class="external"></i>
+      </a>
+    </div>
+  </header>
+  <main class="workspace">
+    <aside class="sidebar" aria-label="班车查询和结果">
+      <div class="sidebar-content">
+        <section class="query-section" aria-labelledby="query-title">
+          <div class="eyebrow"><span></span> 苍梧 ↔ 通灌</div>
+          <h1 id="query-title">跨校区通勤</h1>
+          <p class="intro">查班次、看停靠站，算算还能不能赶上课。</p>
+          <div class="tabbar" role="group" aria-label="查询方式">
+            <button type="button" id="ai-tab" aria-controls="ai-form" aria-pressed="true"><i data-lucide="sparkles"></i> AI 出行问答</button>
+            <button type="button" id="form-tab" aria-controls="trip-form" aria-pressed="false"><i data-lucide="calendar-clock"></i> 按班表查询</button>
+          </div>
+          <form id="ai-form">
+            <div class="prompt-card">
+              <label for="question" class="sr-only">用一句话查询校车</label>
+              <textarea id="question" maxlength="300" required rows="3" placeholder="例如：想在10点前到通灌南门，几点从苍梧2号门出发？"></textarea>
+              <div class="prompt-actions">
+                <span id="ai-state" class="ai-state"><i data-lucide="circle-dashed"></i> 正在检查连接</span>
+                <button id="ai-submit" class="primary compact" type="submit"><i data-lucide="sparkles"></i> 提问</button>
+              </div>
+            </div>
+            <div class="examples">
+              <button type="button" data-example="12点后从苍梧1号门去通灌西门有哪些班次？">午后去通灌</button>
+              <button type="button" data-example="12点30-12点50左右出发，能在1小时内从通灌到达苍梧吗？">1 小时内能到吗</button>
+              <button type="button" data-example="我想在10点前到达通灌南门，建议我坐哪一路车，需要几点从苍梧二号门出发？">10 点前到南门</button>
+              <button type="button" data-example="我12:02到苍梧1号门，13:00前要到通灌西门。如果晚到7分钟呢？">晚到 7 分钟</button>
+            </div>
+          </form>
+          <form id="trip-form" hidden>
+            <div class="form-grid">
+              <label>出发地<select id="from" name="from"></select></label>
+              <button class="swap" id="swap" type="button" aria-label="交换上车站和下车站"><i data-lucide="repeat-2"></i></button>
+              <label>目的地<select id="to" name="to"></select></label>
+              <label class="wide">乘车日期<input id="date" name="date" type="date" required></label>
+              <label class="half">可上车时间<input name="after" type="time" value="12:00" required></label>
+              <label class="half">最晚到达（选填）<input name="deadline" type="time"></label>
+              <label class="wide">班次筛选（选填）<input name="keyword" type="search" placeholder="车牌、终点、站名或时刻" maxlength="30"></label>
+            </div>
+            <button class="primary form-submit" type="submit"><i data-lucide="search"></i> 查看班次</button>
+          </form>
+          <p id="feedback" class="feedback" role="status" hidden></p>
+        </section>
+        <section id="travel-answer" class="travel-answer" aria-labelledby="answer-title" aria-live="polite" hidden></section>
+        <section id="results" class="results" aria-labelledby="results-title" aria-busy="true">
+          <div class="results-heading">
+            <h2 id="results-title">匹配班次</h2>
+            <span id="result-count" class="count"></span>
+          </div>
+          <p id="result-context" class="result-context" aria-live="polite">正在加载班次…</p>
+          <div id="comparison" hidden></div>
+          <div id="trip-list" class="trip-list"></div>
+        </section>
+      </div>
+      <div class="sidebar-bottom">
+        <nav id="pagination" class="pagination" aria-label="匹配班次分页" hidden></nav>
+        <div class="service-note"><i data-lucide="info"></i><span>班表查询 · 北京时间 · 以学校通知为准</span></div>
+      </div>
+    </aside>
+    <section class="map-panel" aria-label="交互式校车地图">
+      <div id="map" class="map" aria-label="江苏海洋大学苍梧和通灌校区地图"></div>
+      <div class="map-top">
+        <div class="map-label"><i data-lucide="map-pin"></i><div><strong>连云港 · 海州区</strong><span>校车站点与线路</span></div></div>
+        <div class="layer-picker" role="group" aria-label="底图图层">
+          <button id="street" type="button" aria-pressed="true"><i data-lucide="map"></i> 地图</button>
+          <button id="satellite" type="button" aria-pressed="false"><i data-lucide="satellite"></i> 影像</button>
+        </div>
+      </div>
+      <div id="map-feedback" class="map-feedback" role="status" hidden></div>
+      <div class="map-tools" role="group" aria-label="地图操作">
+        <button id="zoom-in" type="button" aria-label="放大"><i data-lucide="plus"></i></button>
+        <button id="zoom-out" type="button" aria-label="缩小"><i data-lucide="minus"></i></button>
+        <button id="fit-map" type="button" aria-label="查看完整线路"><i data-lucide="scan-line"></i></button>
+      </div>
+      <section class="map-trip" id="map-trip" aria-labelledby="map-trip-title" hidden></section>
+      <div class="legend"><span class="legend-route"></span> 校车 <span class="legend-stop"></span> 停靠站 <span class="legend-walk"></span> 步行</div>
+    </section>
+  </main>
+  <dialog id="api-settings" aria-labelledby="api-settings-title">
+    <form id="api-key-form" autocomplete="off">
+      <div class="settings-heading">
+        <div class="settings-icon"><i data-lucide="key-round"></i></div>
+        <button class="settings-close" id="close-api-settings" type="button" aria-label="关闭 API 设置"><i data-lucide="x"></i></button>
+      </div>
+      <h2 id="api-settings-title">DeepSeek API 设置</h2>
+      <p id="api-key-help">Key 只在当前页面使用，刷新或关闭页面后清空。</p>
+      <label for="deepseek-key">API Key</label>
+      <input id="deepseek-key" type="password" placeholder="粘贴 DeepSeek API Key" autocomplete="off" spellcheck="false" maxlength="512" aria-describedby="api-key-help" required>
+      <p id="api-key-error" role="status" class="feedback" hidden></p>
+      <div class="settings-actions">
+        <button type="button" id="remove-api-key" class="secondary" hidden>清除本页 Key</button>
+        <button type="submit" class="primary">应用 Key</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
