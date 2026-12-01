@@ -12,14 +12,14 @@ const config = {
   tianditu: process.env.TIANDITU_TOKEN?.trim() || '',
 };
 const files = {
-  '/': 'public/index.html',
-  '/app.js': 'public/app.js',
-  '/map.js': 'public/map.js',
-  '/style.css': 'public/style.css',
-  '/route-shape.json': 'data/route-shape.json',
-  '/vendor/leaflet.js': 'node_modules/leaflet/dist/leaflet.js',
-  '/vendor/leaflet.css': 'node_modules/leaflet/dist/leaflet.css',
-  '/vendor/lucide.js': 'node_modules/lucide/dist/umd/lucide.min.js',
+  '/': new URL('./public/index.html', import.meta.url),
+  '/app.js': new URL('./public/app.js', import.meta.url),
+  '/map.js': new URL('./public/map.js', import.meta.url),
+  '/style.css': new URL('./public/style.css', import.meta.url),
+  '/route-shape.json': new URL('./data/route-shape.json', import.meta.url),
+  '/vendor/leaflet.js': new URL('./node_modules/leaflet/dist/leaflet.js', import.meta.url),
+  '/vendor/leaflet.css': new URL('./node_modules/leaflet/dist/leaflet.css', import.meta.url),
+  '/vendor/lucide.js': new URL('./node_modules/lucide/dist/umd/lucide.min.js', import.meta.url),
 };
 const contentTypes = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/geo+json' };
 
@@ -82,8 +82,8 @@ const server = createServer(async (request, response) => {
     }
     if (request.method === 'GET' && Object.hasOwn(files, pathname)) {
       const file = files[pathname];
-      const body = await readFile(new URL(file, import.meta.url));
-      response.writeHead(200, { 'Content-Type': `${contentTypes[file.split('.').pop()]}; charset=utf-8` });
+      const body = await readFile(file);
+      response.writeHead(200, { 'Content-Type': `${contentTypes[file.pathname.split('.').pop()]}; charset=utf-8` });
       return response.end(body);
     }
     return json(response, 404, { error: '找不到这个地址。' });
